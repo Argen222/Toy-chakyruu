@@ -6,37 +6,28 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
-import { CONFIG } from './config'
-import { submitRsvp, type RsvpState } from './rsvp'
+import type { IconName, Locale, Wedding } from './data'
+import { createSubmitRsvp, type RsvpState } from './rsvp'
 
-const couplePhoto = `${import.meta.env.BASE_URL}images/wedding-couple.jpg`
-
-type Locale = 'ru' | 'kg'
-type IconName =
-  | 'arrow'
-  | 'calendar'
-  | 'cake'
-  | 'check'
-  | 'glass'
-  | 'heart'
-  | 'map'
-  | 'music'
-  | 'phone'
-  | 'plate'
-  | 'rings'
-  | 'star'
-  | 'whatsapp'
+const monthNames = [
+  'Январь',
+  'Февраль',
+  'Март',
+  'Апрель',
+  'Май',
+  'Июнь',
+  'Июль',
+  'Август',
+  'Сентябрь',
+  'Октябрь',
+  'Ноябрь',
+  'Декабрь',
+]
 
 const copy = {
   ru: {
-    wedding: 'мы женимся',
     scroll: 'листайте',
-    greeting: 'Дорогие наши родные и друзья!',
-    invite:
-      'С большой радостью приглашаем вас разделить с нами самый счастливый день нашей жизни — день нашей свадьбы. Ваше присутствие сделает этот праздник по-настоящему особенным.',
-    dear: 'Дорогой(ая)',
     dateEyebrow: 'сохраните дату',
-    month: 'Июнь 2027',
     countdown: 'До нашей свадьбы осталось',
     arrived: 'Этот день настал!',
     days: 'дней',
@@ -46,27 +37,17 @@ const copy = {
     program: 'Программа дня',
     location: 'Место торжества',
     dress: 'Дресс-код',
-    dressText: 'Будем рады, если вы поддержите цветовую гамму нашего праздника',
-    noWhite: 'Просим воздержаться от белого цвета',
     wishes: 'Пожелания',
     rsvp: 'Подтверждение',
-    rsvpText: 'Пожалуйста, подтвердите присутствие до 1 июня 2027',
     contacts: 'По всем вопросам',
     organizer: 'Организатор',
     call: 'Позвонить',
     addCalendar: 'Добавить в календарь',
     open: 'Нажмите, чтобы открыть приглашение',
-    love: 'С любовью,',
   },
   kg: {
-    wedding: 'биз үйлөнөбүз',
     scroll: 'ылдый сүрүңүз',
-    greeting: 'Кымбаттуу туугандарыбыз жана досторубуз!',
-    invite:
-      'Сиздерди жашообуздагы эң бактылуу күндү — үйлөнүү тоюбузду биз менен бирге өткөрүүгө чын жүрөктөн чакырабыз. Сиздердин катышууңуздар майрамыбызды өзгөчө кылат.',
-    dear: 'Урматтуу',
     dateEyebrow: 'күндү белгилеп коюңуз',
-    month: 'Июнь 2027',
     countdown: 'Тойго чейин калды',
     arrived: 'Бул күн келди!',
     days: 'күн',
@@ -76,37 +57,31 @@ const copy = {
     program: 'Күндүн программасы',
     location: 'Той өтүүчү жер',
     dress: 'Дресс-код',
-    dressText: 'Майрамыбыздын түстөрүн колдосоңуздар кубанычтабыз',
-    noWhite: 'Ак түстөгү кийимден баш тартууңуздарды суранабыз',
     wishes: 'Каалоолор',
     rsvp: 'Катышууну ырастоо',
-    rsvpText: 'Катышууңузду 2027-жылдын 1-июнуна чейин ырастаңыз',
     contacts: 'Бардык суроолор боюнча',
     organizer: 'Уюштуруучу',
     call: 'Чалуу',
     addCalendar: 'Календарга кошуу',
     open: 'Чакырууну ачуу үчүн басыңыз',
-    love: 'Сүйүү менен,',
   },
 } as const
 
-const program = [
-  ['17:00', 'Сбор гостей · welcome-фуршет', 'glass'],
-  ['18:00', 'Начало торжества', 'rings'],
-  ['19:00', 'Праздничный ужин', 'plate'],
-  ['21:00', 'Первый танец молодых', 'heart'],
-  ['22:30', 'Свадебный торт', 'cake'],
-  ['23:30', 'Завершение вечера', 'star'],
-] as const
-
-const programKg = [
-  'Конокторду тосуп алуу · welcome-фуршет',
-  'Салтанаттын башталышы',
-  'Майрамдык кечки тамак',
-  'Жаштардын биринчи бийи',
-  'Үйлөнүү тоюнун торту',
-  'Кеченин аякташы',
-]
+const iconNames = {
+  arrow: 1,
+  calendar: 1,
+  cake: 1,
+  check: 1,
+  glass: 1,
+  heart: 1,
+  map: 1,
+  music: 1,
+  phone: 1,
+  plate: 1,
+  rings: 1,
+  star: 1,
+  whatsapp: 1,
+} satisfies Record<IconName, 1>
 
 function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
   const paths: Record<IconName, ReactNode> = {
@@ -234,12 +209,12 @@ function Section({
   )
 }
 
-function Countdown({ locale }: { locale: Locale }) {
+function Countdown({ locale, start }: { locale: Locale; start: Date }) {
   const [time, setTime] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0, done: false })
 
   useEffect(() => {
     const update = () => {
-      const distance = new Date(CONFIG.isoDate).getTime() - Date.now()
+      const distance = start.getTime() - Date.now()
       if (distance <= 0) return setTime({ days: 0, hours: 0, minutes: 0, seconds: 0, done: true })
       setTime({
         days: Math.floor(distance / 86400000),
@@ -252,7 +227,7 @@ function Countdown({ locale }: { locale: Locale }) {
     update()
     const timer = window.setInterval(update, 1000)
     return () => window.clearInterval(timer)
-  }, [])
+  }, [start])
 
   const labels = [copy[locale].days, copy[locale].hours, copy[locale].minutes, copy[locale].seconds]
   const values = [time.days, time.hours, time.minutes, time.seconds]
@@ -271,8 +246,9 @@ function Countdown({ locale }: { locale: Locale }) {
   )
 }
 
-function RsvpForm({ locale }: { locale: Locale }) {
+function RsvpForm({ locale, wedding }: { locale: Locale; wedding: Wedding }) {
   const initialState: RsvpState = { ok: false, message: '' }
+  const [submitRsvp] = useState(() => createSubmitRsvp(wedding))
   const [state, formAction, pending] = useActionState(submitRsvp, initialState)
 
   if (state.ok) {
@@ -357,18 +333,26 @@ function RsvpForm({ locale }: { locale: Locale }) {
 }
 
 // Дата в формате iCalendar (UTC): 20270620T120000Z
-const toIcsDate = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const toIcsDate = (date: Date) =>
+  date
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}/, '')
 
-export default function WeddingInvitation() {
+export default function WeddingInvitation({ wedding }: { wedding: Wedding }) {
   const [locale, setLocale] = useState<Locale>('ru')
   const [opened, setOpened] = useState(false)
   const [playing, setPlaying] = useState(false)
-  const [guest, setGuest] = useState('Гость')
-  const [colorName, setColorName] = useState('молочный')
+  const [guest, setGuest] = useState('')
+  const [colorName, setColorName] = useState(
+    wedding.dressColors[Math.min(3, wedding.dressColors.length - 1)]?.name ?? '',
+  )
   const audioRef = useRef<HTMLAudioElement>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
   const ambientTimerRef = useRef<number | null>(null)
-  const t = copy[locale]
+  const t = { ...copy[locale], ...wedding.texts[locale] }
+  const firstWeekday = (new Date(wedding.year, wedding.month - 1, 1).getDay() + 6) % 7
+  const daysInMonth = new Date(wedding.year, wedding.month, 0).getDate()
 
   useEffect(() => {
     document.documentElement.lang = locale === 'ru' ? 'ru' : 'ky'
@@ -396,7 +380,7 @@ export default function WeddingInvitation() {
   }
 
   const startAmbient = () => {
-    if (CONFIG.musicUrl && audioRef.current) {
+    if (wedding.musicUrl && audioRef.current) {
       audioRef.current.volume = 0
       void audioRef.current.play()
       const started = performance.now()
@@ -459,8 +443,8 @@ export default function WeddingInvitation() {
   }
 
   const addCalendar = () => {
-    const start = new Date(CONFIG.isoDate)
-    const end = new Date(start.getTime() + CONFIG.durationHours * 3600000)
+    const start = wedding.start
+    const end = new Date(start.getTime() + wedding.durationHours * 3600000)
     const ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
@@ -470,21 +454,21 @@ export default function WeddingInvitation() {
       `DTSTAMP:${toIcsDate(new Date())}`,
       `DTSTART:${toIcsDate(start)}`,
       `DTEND:${toIcsDate(end)}`,
-      `SUMMARY:Свадьба ${CONFIG.groom} и ${CONFIG.bride}`,
-      `LOCATION:${CONFIG.restaurant}, ${CONFIG.address.replace(/,/g, '\\,')}`,
+      `SUMMARY:Свадьба ${wedding.groom} и ${wedding.bride}`,
+      `LOCATION:${wedding.restaurant}, ${wedding.address.replace(/,/g, '\\,')}`,
       'END:VEVENT',
       'END:VCALENDAR',
     ].join('\r\n')
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
-    link.download = `wedding-${CONFIG.date.replace(/\s*·\s*/g, '-')}.ics`
+    link.download = `wedding-${wedding.date}.ics`
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
 
   return (
     <main className={`invitation ${opened ? 'is-opened' : ''}`}>
-      {CONFIG.musicUrl && <audio ref={audioRef} src={CONFIG.musicUrl} loop preload="none" />}
+      {wedding.musicUrl && <audio ref={audioRef} src={wedding.musicUrl} loop preload="none" />}
       <div className="paper-grain" aria-hidden="true" />
       <div className="top-controls">
         <div className="locale-switch" aria-label="Выбор языка">
@@ -504,14 +488,14 @@ export default function WeddingInvitation() {
           <span className="envelope-letter">
             <small>Wedding invitation</small>
             <strong>
-              {CONFIG.groom}
+              {wedding.groom}
               <em>&</em>
-              {CONFIG.bride}
+              {wedding.bride}
             </strong>
           </span>
           <span className="envelope-body" />
           <span className="envelope-flap" />
-          <span className="wax-seal">{CONFIG.initials}</span>
+          <span className="wax-seal">{wedding.initials}</span>
         </button>
         <p>{t.open}</p>
       </div>
@@ -527,15 +511,15 @@ export default function WeddingInvitation() {
         <div className="hero-copy">
           <p className="eyebrow">{t.wedding}</p>
           <h1>
-            <span>{CONFIG.groom}</span>
+            <span>{wedding.groom}</span>
             <em>&</em>
-            <span>{CONFIG.bride}</span>
+            <span>{wedding.bride}</span>
           </h1>
-          <p className="hero-date">{CONFIG.date}</p>
+          <p className="hero-date">{wedding.dateLabel}</p>
         </div>
         <div className="arch-frame hero-photo">
           <img
-            src={couplePhoto}
+            src={wedding.photoUrl}
             alt="Молодожёны в летнем саду"
             loading="eager"
             fetchPriority="high"
@@ -556,13 +540,15 @@ export default function WeddingInvitation() {
         <p className="lead">{t.invite}</p>
         <div className="personal-note">
           <span>{t.dear}</span>
-          <strong>{guest}</strong>
+          <strong>{guest || t.defaultGuest}</strong>
         </div>
       </Section>
 
       <Section className="calendar-section">
         <p className="eyebrow">{t.dateEyebrow}</p>
-        <h2>{t.month}</h2>
+        <h2>
+          {monthNames[wedding.month - 1]} {wedding.year}
+        </h2>
         <div className="calendar-card">
           <div className="calendar-days">
             {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((day) => (
@@ -570,11 +556,13 @@ export default function WeddingInvitation() {
             ))}
           </div>
           <div className="calendar-grid">
-            <span />
-            {Array.from({ length: 30 }, (_, index) => (
-              <span className={index + 1 === 20 ? 'wedding-day' : ''} key={index + 1}>
+            {Array.from({ length: firstWeekday }, (_, index) => (
+              <span key={`empty-${index}`} />
+            ))}
+            {Array.from({ length: daysInMonth }, (_, index) => (
+              <span className={index + 1 === wedding.day ? 'wedding-day' : ''} key={index + 1}>
                 {index + 1}
-                {index + 1 === 20 && (
+                {index + 1 === wedding.day && (
                   <svg viewBox="0 0 60 50" aria-hidden="true">
                     <path d="M30 44C25 37 6 27 7 14 8 4 23 2 30 12 37 2 52 4 53 14c1 13-18 23-23 30Z" />
                   </svg>
@@ -583,20 +571,20 @@ export default function WeddingInvitation() {
             ))}
           </div>
         </div>
-        <Countdown locale={locale} />
+        <Countdown locale={locale} start={wedding.start} />
       </Section>
 
       <Section className="program-section">
-        <p className="eyebrow">{CONFIG.date}</p>
+        <p className="eyebrow">{wedding.dateLabel}</p>
         <h2>{t.program}</h2>
         <div className="timeline">
-          {program.map(([time, title, icon], index) => (
-            <div className="timeline-item" key={time}>
+          {wedding.program.map((item, index) => (
+            <div className="timeline-item" key={`${item.time}-${index}`}>
               <div className="timeline-icon">
-                <Icon name={icon} size={23} />
+                <Icon name={item.icon in iconNames ? item.icon : 'star'} size={23} />
               </div>
-              <time>{time}</time>
-              <p>{locale === 'ru' ? title : programKg[index]}</p>
+              <time>{item.time}</time>
+              <p>{item[locale] || item.ru}</p>
             </div>
           ))}
         </div>
@@ -605,19 +593,24 @@ export default function WeddingInvitation() {
       <Section className="venue-section">
         <Ornament />
         <p className="eyebrow">{t.location}</p>
-        <h2>{CONFIG.restaurant}</h2>
+        <h2>{wedding.restaurant}</h2>
         <div className="arch-frame venue-photo">
-          <img src={couplePhoto} alt="Усадьба и сад ресторана" loading="lazy" decoding="async" />
+          <img
+            src={wedding.photoUrl}
+            alt="Усадьба и сад ресторана"
+            loading="lazy"
+            decoding="async"
+          />
         </div>
         <p className="venue-address">
           <Icon name="map" size={19} />
-          {CONFIG.address}
+          {wedding.address}
         </p>
         <div className="button-row">
-          <a className="outline-button" href={CONFIG.map2gis} target="_blank" rel="noreferrer">
+          <a className="outline-button" href={wedding.map2gis} target="_blank" rel="noreferrer">
             Открыть в 2GIS
           </a>
-          <a className="outline-button" href={CONFIG.googleMaps} target="_blank" rel="noreferrer">
+          <a className="outline-button" href={wedding.googleMaps} target="_blank" rel="noreferrer">
             Google Maps
           </a>
         </div>
@@ -632,7 +625,7 @@ export default function WeddingInvitation() {
           </svg>
           <div className="map-pin">
             <Icon name="map" size={25} />
-            <span>{CONFIG.restaurant}</span>
+            <span>{wedding.restaurant}</span>
           </div>
         </div>
       </Section>
@@ -641,13 +634,7 @@ export default function WeddingInvitation() {
         <p className="eyebrow">{t.dress}</p>
         <h2>{t.dressText}</h2>
         <div className="swatches">
-          {[
-            ['#c7ad8f', 'бежевый'],
-            ['#d8b4a6', 'пудровый'],
-            ['#a8b5a0', 'шалфей'],
-            ['#f5eee4', 'молочный'],
-            ['#594139', 'шоколад'],
-          ].map(([color, name]) => (
+          {wedding.dressColors.map(({ color, name }) => (
             <button
               key={name}
               onClick={() => setColorName(name)}
@@ -665,21 +652,12 @@ export default function WeddingInvitation() {
         <Ornament />
         <p className="eyebrow">{t.wishes}</p>
         <div className="wish-list">
-          <article>
-            <span>01</span>
-            <p>
-              Ваше внимание — лучший подарок. Если хотите сделать нам приятное, мы будем благодарны
-              за вклад в бюджет нашей молодой семьи.
-            </p>
-          </article>
-          <article>
-            <span>02</span>
-            <p>Пожалуйста, не дарите цветы: после торжества мы улетаем в свадебное путешествие.</p>
-          </article>
-          <article>
-            <span>03</span>
-            <p>Приходите без детей, чтобы отдохнуть и разделить этот вечер вместе с нами.</p>
-          </article>
+          {wedding.wishes.map((wish, index) => (
+            <article key={index}>
+              <span>{String(index + 1).padStart(2, '0')}</span>
+              <p>{wish[locale] || wish.ru}</p>
+            </article>
+          ))}
         </div>
       </Section>
 
@@ -687,23 +665,23 @@ export default function WeddingInvitation() {
         <p className="eyebrow">RSVP</p>
         <h2>{t.rsvp}</h2>
         <p className="lead">{t.rsvpText}</p>
-        <RsvpForm locale={locale} />
+        <RsvpForm locale={locale} wedding={wedding} />
       </Section>
 
       <Section className="contacts-section">
         <p className="eyebrow">{t.contacts}</p>
         <h2>
-          {t.organizer} {CONFIG.planner}
+          {t.organizer} {wedding.planner}
         </h2>
-        <p>{CONFIG.phone}</p>
+        <p>{wedding.phone}</p>
         <div className="button-row">
-          <a className="outline-button icon-button" href={`tel:${CONFIG.phoneLink}`}>
+          <a className="outline-button icon-button" href={`tel:${wedding.phoneLink}`}>
             <Icon name="phone" size={18} />
             {t.call}
           </a>
           <a
             className="outline-button icon-button"
-            href={CONFIG.whatsapp}
+            href={wedding.whatsappLink}
             target="_blank"
             rel="noreferrer"
           >
@@ -725,11 +703,11 @@ export default function WeddingInvitation() {
         </div>
         <p>{t.love}</p>
         <h2>
-          {CONFIG.groom}
+          {wedding.groom}
           <em>&</em>
-          {CONFIG.bride}
+          {wedding.bride}
         </h2>
-        <span>{CONFIG.date}</span>
+        <span>{wedding.dateLabel}</span>
         <button className="gold-button calendar-button" onClick={addCalendar}>
           <Icon name="calendar" size={18} />
           {t.addCalendar}
