@@ -72,8 +72,15 @@ export function prepare(data: WeddingData): Wedding {
     whatsappLink: data.whatsapp ? `https://wa.me/${digits(data.whatsapp)}` : '',
     photoUrl: assetUrl(data.photo),
     musicUrl: data.musicUrl ? assetUrl(data.musicUrl) : '',
+    rsvpEndpoint: endpointUrl(data.rsvpEndpoint),
+    wishesUrl: endpointUrl(data.wishesUrl),
   }
 }
+
+const endpointUrl = (path: string) =>
+  !path || /^(https?:)?\/\//.test(path)
+    ? path
+    : `${import.meta.env.BASE_URL}${path.replace(/^\.?\//, '')}`
 
 export async function loadWedding(): Promise<Wedding> {
   const response = await fetch(`${import.meta.env.BASE_URL}wedding.json`, { cache: 'no-cache' })

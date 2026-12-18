@@ -33,14 +33,17 @@ export async function sendRsvp(wedding: Wedding, form: FormData): Promise<RsvpRe
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         name,
-        attendance: optionLabel(attendanceOptions, attendance, 'ru'),
-        relationship: optionLabel(relationshipOptions, relationship, 'ru'),
+        attendance,
+        attendanceLabel: optionLabel(attendanceOptions, attendance, 'ru'),
+        relationship,
+        relationshipLabel: optionLabel(relationshipOptions, relationship, 'ru'),
         wish,
-        sentAt: new Date().toISOString(),
       }),
     }).catch(() => null)
-    if (!response || !response.ok) throw new Error('unavailable' satisfies RsvpError)
-    return result
+    if (response?.ok) return result
+    if (response?.status === 400) throw new Error('invalid' satisfies RsvpError)
+    // 404: сайт открыт там, где функции нет (например, GitHub Pages), поэтому ниже идёт WhatsApp.
+    if (response?.status !== 404) throw new Error('unavailable' satisfies RsvpError)
   }
 
   if (!wedding.whatsappLink) throw new Error('unavailable' satisfies RsvpError)
@@ -62,6 +65,7 @@ export async function loadWishes(wedding: Wedding, signal: AbortSignal): Promise
   const local = wedding.wishes.filter((wish) => wish?.name && wish?.wish)
   if (!wedding.wishesUrl) return local
   const response = await fetch(wedding.wishesUrl, { signal, cache: 'no-cache' })
+  if (response.status === 404) return local
   if (!response.ok) throw new Error('unavailable')
   const data = await response.json()
   const remote: Wish[] = (Array.isArray(data) ? data : (data?.wishes ?? [])).filter(

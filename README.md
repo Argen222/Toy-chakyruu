@@ -25,61 +25,54 @@
 | `photo` | Путь к фото пары (обложка и финальный экран) | `"images/wedding-couple.jpg"` |
 | `musicUrl` | Музыка: путь к mp3/m4a в папке `public` или ссылка. Пусто — тихая мелодия из браузера | `"music.mp3"` |
 | `whatsapp` | Номер WhatsApp, куда приходят ответы гостей, если `rsvpEndpoint` пустой | `"+996 555 123 456"` |
-| `rsvpEndpoint` | Адрес Google Apps Script (см. ниже), куда сохраняются ответы | |
-| `wishesUrl` | Адрес, откуда брать одобренные пожелания (тот же Apps Script) | |
+| `rsvpEndpoint` | Куда отправлять ответы. По умолчанию функция Vercel `api/guest-responses`, менять не нужно | |
+| `wishesUrl` | Откуда брать одобренные пожелания, тоже `api/guest-responses` | |
 | `wishes` | Пожелания, которые вы вписали вручную (см. ниже) | |
 | `texts` | Тексты на кыргызском (`ky`) и русском (`ru`): приветствие, приглашение, подписи | |
 
 **Фото.** Откройте папку [`public/images`](public/images), нажмите **Add file → Upload files** и
 загрузите новое фото с именем `wedding-couple.jpg`, либо под своим именем и пропишите его в `photo`.
 
-## Ответы гостей и пожелания
+## Ответы гостей и пожелания: GitHub через Vercel
 
-У GitHub Pages нет своего сервера, поэтому есть два режима.
+GitHub Pages умеет только показывать страницы. Чтобы сохранять ответы, сайт размещается на
+бесплатном [Vercel](https://vercel.com) из этого же репозитория. Функция [`api/guest-responses.ts`](api/guest-responses.ts)
+сохраняет каждый ответ гостя задачей (issue) в отдельном приватном репозитории GitHub и отдаёт сайту
+одобренные пожелания. Ключ доступа хранится только в Vercel, в коде сайта его нет.
 
-**Просто (по умолчанию).** Ответ гостя открывается готовым сообщением в WhatsApp на номер из
-`whatsapp`. Понравившиеся пожелания вы сами добавляете в ленту через `wedding.json`:
+**Настройка (один раз, ~10 минут):**
 
-```json
-"wishes": [
-  { "name": "Айдана", "relationship": "friend", "wish": "Бактылуу болгула!" }
-]
-```
+1. Создайте приватный репозиторий для ответов, например `toy-responses`:
+   [github.com/new](https://github.com/new) → имя `toy-responses` → **Private** → Create.
+2. Создайте токен: [Settings → Developer settings → Fine-grained tokens → Generate new token](https://github.com/settings/personal-access-tokens/new).
+   Repository access: **Only select repositories** → `toy-responses`. Permissions → Repository → **Issues: Read and write**.
+   Срок действия — до конца свадьбы. Скопируйте токен.
+3. Зайдите на [vercel.com](https://vercel.com) через GitHub → **Add New → Project** → выберите `Toy-chakyruu` → **Deploy**
+   (настройки по умолчанию подходят: Vite).
+4. В проекте Vercel: **Settings → Environment Variables** добавьте:
+   - `GITHUB_TOKEN` — токен из шага 2;
+   - `RESPONSES_REPO` — `ваш-логин/toy-responses`.
 
-`relationship` — одно из: `kudalar`, `relative`, `friend`, `colleague`, `neighbor`, `family_friend`, `other`.
+   Затем **Deployments → … → Redeploy**, чтобы переменные подхватились.
+5. Ссылка для гостей — адрес сайта на Vercel (вида `toy-chakyruu.vercel.app`).
 
-**Автоматически, через Google Таблицу.**
+**Как это работает:**
 
-1. Создайте Google Таблицу, откройте **Расширения → Apps Script** и вставьте код:
+- Каждый ответ появляется задачей в `toy-responses` → **Issues**: имя, ответ, кем приходится, пожелание.
+  У задачи метка с ответом («Конечно, приду» и т. д.), по меткам удобно считать гостей.
+- Чтобы пожелание появилось в ленте «Жылуу сөздөр» на сайте, добавьте задаче метку **показать**
+  (метку можно создать в Issues → Labels). Лента обновляется примерно раз в минуту.
+- Пожелания можно вписать и вручную в `wishes` в `wedding.json`:
 
-   ```js
-   const sheet = () => SpreadsheetApp.getActive().getSheets()[0]
+  ```json
+  "wishes": [
+    { "name": "Айдана", "relationship": "friend", "wish": "Бактылуу болгула!" }
+  ]
+  ```
 
-   function doPost(e) {
-     const d = JSON.parse(e.postData.contents)
-     if (sheet().getLastRow() === 0)
-       sheet().appendRow(['Дата', 'Имя', 'Ответ', 'Кем приходится', 'Пожелание', 'Показать'])
-     sheet().appendRow([new Date(), d.name, d.attendance, d.relationship, d.wish, ''])
-     return ContentService.createTextOutput('{"ok":true}').setMimeType(ContentService.MimeType.JSON)
-   }
-
-   function doGet() {
-     const rows = sheet().getDataRange().getValues().slice(1)
-     const wishes = rows
-       .filter((r) => r[4] && String(r[5]).toLowerCase() === 'да')
-       .reverse()
-       .map((r) => ({ name: r[1], wish: r[4] }))
-     return ContentService.createTextOutput(JSON.stringify({ wishes })).setMimeType(
-       ContentService.MimeType.JSON,
-     )
-   }
-   ```
-
-2. **Развернуть → Новое развёртывание → Веб-приложение**, доступ: «Все». Скопируйте адрес.
-3. Вставьте этот адрес в `rsvpEndpoint` и в `wishesUrl` в `wedding.json`.
-
-Ответы будут появляться в таблице. Чтобы пожелание попало в ленту на сайте, напишите «да» в столбце
-«Показать».
+  `relationship` — одно из: `kudalar`, `relative`, `friend`, `colleague`, `neighbor`, `family_friend`, `other`.
+- Если сайт открыт там, где функции нет (например, на GitHub Pages), ответ гостя откроется готовым
+  сообщением в WhatsApp на номер из `whatsapp`.
 
 ## Запуск
 
@@ -91,5 +84,6 @@ npm run build    # готовый сайт в папке dist
 
 ## Публикация
 
-При пуше в `main` workflow `.github/workflows/deploy.yml` собирает сайт и выкладывает его на
-GitHub Pages: https://argen222.github.io/Toy-chakyruu/
+Основной адрес — Vercel (см. выше): он пересобирает сайт при каждом изменении в `main`.
+Копия без сохранения ответов также публикуется на GitHub Pages workflow `.github/workflows/deploy.yml`:
+https://argen222.github.io/Toy-chakyruu/
