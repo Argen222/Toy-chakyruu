@@ -1,89 +1,75 @@
-import type { Wedding } from './data'
+import {
+  attendanceOptions,
+  optionLabel,
+  relationshipOptions,
+  type Wedding,
+  type Wish,
+} from './data'
 
-export type RsvpState = {
-  ok: boolean
-  message: string
-}
-
-const attendanceValues = ['yes', 'plus-one', 'no'] as const
-const drinkValues = ['wine', 'champagne', 'spirits', 'soft'] as const
-
-const attendanceLabels: Record<(typeof attendanceValues)[number], string> = {
-  yes: 'С радостью приду',
-  'plus-one': 'Приду с парой',
-  no: 'К сожалению, не смогу',
-}
-
-const drinkLabels: Record<(typeof drinkValues)[number], string> = {
-  wine: 'Вино',
-  champagne: 'Шампанское',
-  spirits: 'Крепкие напитки',
-  soft: 'Безалкогольные',
-}
+export type RsvpResult = { declined: boolean; wishPending: boolean }
+export type RsvpError = 'invalid' | 'unavailable'
 
 const text = (value: FormDataEntryValue | null, max: number) =>
   typeof value === 'string' ? value.trim().slice(0, max) : ''
 
-export const createSubmitRsvp = (wedding: Wedding) =>
-  async function submitRsvp(_previousState: RsvpState, formData: FormData): Promise<RsvpState> {
-    const honeypot = text(formData.get('website'), 200)
-    if (honeypot) return { ok: true, message: 'Спасибо! Ответ получен.' }
+// Отправка ответа гостя. Если в wedding.json указан rsvpEndpoint (Google Apps Script, Formspree
+// и т. п.), ответ уходит туда JSON-ом. Иначе открывается WhatsApp с готовым текстом.
+export async function sendRsvp(wedding: Wedding, form: FormData): Promise<RsvpResult> {
+  if (text(form.get('website'), 200)) return { declined: false, wishPending: false }
+  const name = text(form.get('name'), 100)
+  const wish = text(form.get('wish'), 300)
+  const attendance = attendanceOptions.find(([value]) => value === form.get('attendance'))?.[0]
+  const relationship = relationshipOptions.find(
+    ([value]) => value === form.get('relationship'),
+  )?.[0]
+  if (!name || !attendance || !relationship) throw new Error('invalid' satisfies RsvpError)
 
-    const name = text(formData.get('name'), 120)
-    const attendance = text(formData.get('attendance'), 20) as (typeof attendanceValues)[number]
-    const guestCount = Number(formData.get('guestCount'))
-    const drinks = formData
-      .getAll('drinks')
-      .filter(
-        (item): item is (typeof drinkValues)[number] =>
-          typeof item === 'string' && drinkValues.includes(item as (typeof drinkValues)[number]),
-      )
-    const message = text(formData.get('message'), 1000)
-    const locale = formData.get('locale') === 'kg' ? 'kg' : 'ru'
+  const result = { declined: attendance === 'declined', wishPending: Boolean(wish) }
 
-    if (!name || !attendanceValues.includes(attendance)) {
-      return { ok: false, message: 'Заполните имя и выберите вариант ответа.' }
-    }
-
-    if (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > 5) {
-      return { ok: false, message: 'Укажите количество гостей от 1 до 5.' }
-    }
-
-    if (wedding.rsvpEndpoint) {
-      try {
-        const body = new FormData()
-        body.set('name', name)
-        body.set('attendance', attendanceLabels[attendance])
-        body.set('guestCount', String(guestCount))
-        body.set('drinks', drinks.map((drink) => drinkLabels[drink]).join(', '))
-        body.set('message', message)
-        body.set('locale', locale)
-        const response = await fetch(wedding.rsvpEndpoint, {
-          method: 'POST',
-          body,
-          headers: { Accept: 'application/json' },
-        })
-        if (!response.ok) throw new Error(String(response.status))
-        return { ok: true, message: 'Спасибо! Мы вас ждём.' }
-      } catch {
-        return {
-          ok: false,
-          message: 'Не удалось отправить ответ. Пожалуйста, попробуйте ещё раз.',
-        }
-      }
-    }
-
-    // Без сервера: открываем WhatsApp организатора с готовым текстом ответа.
-    const lines = [
-      `RSVP: свадьба ${wedding.groom} и ${wedding.bride}`,
-      `Имя: ${name}`,
-      `Ответ: ${attendanceLabels[attendance]}`,
-      `Гостей: ${guestCount}`,
-      drinks.length ? `Напитки: ${drinks.map((drink) => drinkLabels[drink]).join(', ')}` : '',
-      message ? `Пожелание: ${message}` : '',
-    ].filter(Boolean)
-    const url = new URL(wedding.whatsappLink)
-    url.searchParams.set('text', lines.join('\n'))
-    window.open(url.toString(), '_blank', 'noopener')
-    return { ok: true, message: 'Спасибо! Мы вас ждём.' }
+  if (wedding.rsvpEndpoint) {
+    const response = await fetch(wedding.rsvpEndpoint, {
+      method: 'POST',
+      // text/plain не требует preflight-запроса, поэтому подходит и для Google Apps Script
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        name,
+        attendance,
+        attendanceLabel: optionLabel(attendanceOptions, attendance, 'ru'),
+        relationship,
+        relationshipLabel: optionLabel(relationshipOptions, relationship, 'ru'),
+        wish,
+      }),
+    }).catch(() => null)
+    if (response?.ok) return result
+    if (response?.status === 400) throw new Error('invalid' satisfies RsvpError)
+    // 404: сайт открыт там, где функции нет (например, GitHub Pages), поэтому ниже идёт WhatsApp.
+    if (response?.status !== 404) throw new Error('unavailable' satisfies RsvpError)
   }
+
+  if (!wedding.whatsappLink) throw new Error('unavailable' satisfies RsvpError)
+  const lines = [
+    `Ответ на приглашение: ${wedding.groom} & ${wedding.bride}`,
+    `Имя: ${name}`,
+    `Ответ: ${optionLabel(attendanceOptions, attendance, 'ru')}`,
+    `Кем приходится: ${optionLabel(relationshipOptions, relationship, 'ru')}`,
+    wish ? `Пожелание: ${wish}` : '',
+  ].filter(Boolean)
+  const url = new URL(wedding.whatsappLink)
+  url.searchParams.set('text', lines.join('\n'))
+  window.open(url.toString(), '_blank', 'noopener')
+  return result
+}
+
+// Пожелания для ленты: из wedding.json и, если указан wishesUrl, из внешнего источника.
+export async function loadWishes(wedding: Wedding, signal: AbortSignal): Promise<Wish[]> {
+  const local = wedding.wishes.filter((wish) => wish?.name && wish?.wish)
+  if (!wedding.wishesUrl) return local
+  const response = await fetch(wedding.wishesUrl, { signal, cache: 'no-cache' })
+  if (response.status === 404) return local
+  if (!response.ok) throw new Error('unavailable')
+  const data = await response.json()
+  const remote: Wish[] = (Array.isArray(data) ? data : (data?.wishes ?? [])).filter(
+    (wish: Wish) => typeof wish?.name === 'string' && typeof wish?.wish === 'string' && wish.wish,
+  )
+  return [...remote, ...local]
+}
