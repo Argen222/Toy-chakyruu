@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import WeddingInvitation from './WeddingInvitation'
+import Invitation from './Invitation'
 import { loadWedding } from './data'
 import './styles.css'
 
@@ -8,10 +8,10 @@ const root = createRoot(document.getElementById('root')!)
 
 loadWedding()
   .then((wedding) => {
-    document.title = `${wedding.groom} & ${wedding.bride} — приглашение на свадьбу`
+    document.title = `${wedding.groom} & ${wedding.bride} — Үйлөнүү той`
     root.render(
       <StrictMode>
-        <WeddingInvitation wedding={wedding} />
+        <Invitation wedding={wedding} />
       </StrictMode>,
     )
   })
