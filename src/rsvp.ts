@@ -57,7 +57,11 @@ export async function sendRsvp(wedding: Wedding, form: FormData): Promise<RsvpRe
   ].filter(Boolean)
   const url = new URL(wedding.whatsappLink)
   url.searchParams.set('text', lines.join('\n'))
-  window.open(url.toString(), '_blank', 'noopener')
+  // Браузеры (особенно Safari на iPhone) блокируют новое окно, открытое не сразу после нажатия.
+  // Тогда WhatsApp открывается в этой же вкладке.
+  const opened = window.open(url.toString(), '_blank')
+  if (opened) opened.opener = null
+  else window.location.href = url.toString()
   return result
 }
 

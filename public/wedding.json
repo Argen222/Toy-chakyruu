@@ -16,8 +16,8 @@
   "musicUrl": "",
 
   "whatsapp": "+996 770 150 025",
-  "rsvpEndpoint": "api/guest-responses",
-  "wishesUrl": "api/guest-responses",
+  "rsvpEndpoint": "",
+  "wishesUrl": "",
 
   "wishes": [],
 
