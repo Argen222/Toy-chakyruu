@@ -42,8 +42,9 @@ export async function sendRsvp(wedding: Wedding, form: FormData): Promise<RsvpRe
     }).catch(() => null)
     if (response?.ok) return result
     if (response?.status === 400) throw new Error('invalid' satisfies RsvpError)
-    // 404: сайт открыт там, где функции нет (например, GitHub Pages), поэтому ниже идёт WhatsApp.
-    if (response?.status !== 404) throw new Error('unavailable' satisfies RsvpError)
+    // Функция недоступна или не настроена (нет на GitHub Pages, нет токена в Vercel и т. п.):
+    // если указан WhatsApp, ответ уходит туда, чтобы гость не потерял его.
+    if (!wedding.whatsappLink) throw new Error('unavailable' satisfies RsvpError)
   }
 
   if (!wedding.whatsappLink) throw new Error('unavailable' satisfies RsvpError)
@@ -65,8 +66,7 @@ export async function loadWishes(wedding: Wedding, signal: AbortSignal): Promise
   const local = wedding.wishes.filter((wish) => wish?.name && wish?.wish)
   if (!wedding.wishesUrl) return local
   const response = await fetch(wedding.wishesUrl, { signal, cache: 'no-cache' })
-  if (response.status === 404) return local
-  if (!response.ok) throw new Error('unavailable')
+  if (!response.ok) return local
   const data = await response.json()
   const remote: Wish[] = (Array.isArray(data) ? data : (data?.wishes ?? [])).filter(
     (wish: Wish) => typeof wish?.name === 'string' && typeof wish?.wish === 'string' && wish.wish,
